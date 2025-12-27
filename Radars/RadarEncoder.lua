@@ -50,42 +50,77 @@ end
 -- the "LifeBoatAPI" is included by default in /_build/libs/ - you can use require("LifeBoatAPI") to get this, and use all the LifeBoatAPI.<functions>!
 -- todo: some kind of CCM system
 
+require("LifeBoatAPI")
 
 TPI = 2 * math.pi
 function TurnsToRad(turns)
     return turns * TPI
 end
 
+---@type LBVec[]
 zTek = {}
+zTekT = {}
+distGate = 4 -- 2 ** 2
 
 ticks = 0
 function onTick()
+    zTekC = 1
     zTek = {}
+    zTekT = {}
     for i = 1, 8, 1 do
-        targetDetected = input.getBool(i)
-        ind0 = i - 1
+        local targetDetected = input.getBool(i)
+        local ind0 = i - 1
         ind1 = ind0 * 4
         if targetDetected then
             dist = input.getNumber(ind1 + 1)
             azi = input.getNumber(ind1 + 2)
-            ele = 0.5 - input.getNumber(ind1 + 3)
+            ele = 0.25 - input.getNumber(ind1 + 3)
+            time = ticks - input.getNumber(ind1 + 4)
             x = dist * math.sin(TurnsToRad(azi)) * math.sin(TurnsToRad(ele))
             y = dist * math.cos(TurnsToRad(azi)) * math.sin(TurnsToRad(ele))
             z = dist * math.cos(TurnsToRad(ele))
             
-            zTek[i] = {x = x, y = y, z = z}
-
-            output.setNumber(ind1 + 1, x)
-            output.setNumber(ind1 + 2, y)
-            output.setNumber(ind1 + 3, z)
-            output.setNumber(ind1 + 4, ticks - input.getNumber(ind1 + 4))
-        else
-            output.setNumber(ind1 + 1, 0)
-            output.setNumber(ind1 + 2, 0)
-            output.setNumber(ind1 + 3, 0)
-            output.setNumber(ind1 + 4, 0)
+            targetVec = LifeBoatAPI.LBVec:new(x, y, z) -- apply offsets here
+            local dupe = false
+            
+            for tInd, vec in pairs(zTek) do
+                local vecDelta = LifeBoatAPI.LBVec.lbvec_sub(targetVec, vec)
+                local vecMag = LifeBoatAPI.LBVec.lbvec_dot(vecDelta, vecDelta)
+                if (vecMag < distGate) then
+                    zTek[tInd] = targetVec -- later targets have a smaller signature, take that instead since it's less likely to be chaff
+                    zTekT[tInd] = time
+                    dupe = true
+                    break
+                end
+            end
+            
+            if not dupe then
+                zTek[zTekC] = targetVec
+                zTekT[zTekC] = time
+                zTekC = zTekC + 1
+            end
         end
-        output.setBool(i, targetDetected)
+    end
+
+    for i = 1, 8, 1 do
+        local ind0 = i - 1
+        local ind2 = ind0 * 4
+        ---@type LBVec
+        local tVec = zTek[i]
+        local tTime = zTekT[i]
+        if tVec ~= nil then
+            output.setBool(i, true)
+            output.setNumber(ind2 + 1, tVec.x)
+            output.setNumber(ind2 + 2, tVec.z)
+            output.setNumber(ind2 + 3, tVec.y)
+            output.setNumber(ind2 + 4, tTime)
+        else
+            output.setBool(i, true)
+            output.setNumber(ind2 + 1, 0)
+            output.setNumber(ind2 + 2, 0)
+            output.setNumber(ind2 + 3, 0)
+            output.setNumber(ind2 + 4, 0)
+        end
     end
 
     ticks = ticks + 1
@@ -94,8 +129,12 @@ end
 function onDraw()
     screen.setColor(255, 255, 255, 255)
     local indk = 0
-    for i, target in pairs(zTek) do
-        screen.drawText(1, 1 + (indk * 7), string.format("i: %d, X: %+.2f, Y: %+.2f, Z: %+.2f", i, target.x, target.y, target.z))
-        indk = indk + 1
+    for i = 1, 8, 1 do
+        local tVec = zTek[i]
+        local tTime = zTekT[i]
+        if (tVec ~= nil) then
+            screen.drawText(1, 1 + (indk * 7), string.format("i: %d, X: %+.2f, Y: %+.2f, Z: %+.2f", i, tVec.x, tVec.y, tVec.z))
+        end
     end
 end
+

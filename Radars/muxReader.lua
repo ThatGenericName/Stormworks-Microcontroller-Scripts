@@ -1,4 +1,4 @@
--- Author: JaeJay
+-- Author: <Authorname> (Please change this in user settings, Ctrl+Comma)
 -- GitHub: <GithubLink>
 -- Workshop: <WorkshopLink>
 --
@@ -28,10 +28,7 @@ do
         -- touchscreen defaults
         local screenConnection = simulator:getTouchScreen(1)
         simulator:setInputBool(1, screenConnection.isTouched)
-        simulator:setInputNumber(1, screenConnection.width)
-        simulator:setInputNumber(2, screenConnection.height)
-        simulator:setInputNumber(3, screenConnection.touchX)
-        simulator:setInputNumber(4, screenConnection.touchY)
+        simulator:setInputNumber(1, 45002)
 
         -- NEW! button/slider options from the UI
         simulator:setInputBool(31, simulator:getIsClicked(1))       -- if button 1 is clicked, provide an ON pulse for input.getBool(31)
@@ -49,65 +46,48 @@ end
 -- try require("Folder.Filename") to include code from another file in this, so you can store code in libraries
 -- the "LifeBoatAPI" is included by default in /_build/libs/ - you can use require("LifeBoatAPI") to get this, and use all the LifeBoatAPI.<functions>!
 
-ticks = 0
-TSD_Threshold1 = 180 -- maintain tracks for 180 seconds
+maps = {
+    0,
+    0,
+    0,
+    0,
+    0,
+}
+
+mapP = {
+    0,
+    0,
+    0,
+    0,
+    0,
+}
+
+mapS = {
+    false,
+    false,
+    false,
+    false,
+    false
+}
 
 
-tracks = {}
-lwr = 0
-uppr = 0
-
+tick = 0
 function onTick()
-
-    for i = 1, 8, 1 do
-        local trackValid = input.getBool(i)
-        baseInd = (i - 1) * 8
-        if trackValid then
-            trackX = input.getNumber(baseInd + 1)
-            trackY = input.getNumber(baseInd + 2)
-            trackZ = input.getNumber(baseInd + 3)
-            trackDetectionTime = input.getNumber(baseInd + 4)
-            tracks[uppr] = {
-                x = trackX,
-                y = trackY,
-                z = trackZ,
-                t = trackDetectionTime,
-            }
-			uppr = uppr + 1
+    local item = input.getNumber(1)
+    local item2 = item // 10000
+    if item2 ~= 0  and maps[item2] ~= item then
+        mapP[item2] = maps[item2]
+        maps[item2] = item
+        if maps[item2] ~= mapP[item2] + 1 then
+            mapS[item2] = true
         end
     end
-
-    for i, track in pairs(tracks) do
-        if (ticks - track.t) > TSD_Threshold1 then
-            tracks[i] = nil
-        end
-    end
-
-    ticks = ticks + 1
+    tick = tick + 1
 end
 
-sc = 200
-sr = 80
-mr = 30
-
-
 function onDraw()
-    
     screen.setColor(255, 255, 255, 255)
-    screen.drawCircle(80, 80, sr)
-    local kctr = 0
-    for i, track in pairs(tracks) do
-        tAge = ticks - track.t
-        factor = 1 - (tAge / TSD_Threshold1)
-        screen.setColor(255, 10, 10, factor * 255)
-
-        sx = (track.x / mr) * sr
-        sy = (track.y / mr) * sr
-
-        screen.drawCircleF(sx + 80, 80 - sy, 2)
-        
-        kctr = kctr + 1
-        screen.setColor(0, 255, 255, 255)
-        screen.drawText(130, 5 + (kctr * 7), string.format("Track %d: X: %.1f Y: %.1f Z: %.1f Age: %d s", i, track.x, track.y, track.z, tAge))
+    for i = 1, 5, 1 do
+        screen.drawText(1, (i - 1) * 7 + 1, string.format("%d: Last: %d, Prev: %d, HasSkipped: %s", i, maps[i], mapP[i], mapS[i]))
     end
 end
